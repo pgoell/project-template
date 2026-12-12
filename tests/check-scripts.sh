@@ -130,6 +130,21 @@ staged src/a.ts 'let a = 1; // narrate'
 check "comments: a TypeScript line comment fails" "$RC" 1
 staged src/a.ts "$(printf '/** Public. */\nconst s = "// no";\nconst t = `${"/*"} x`;')"
 check "comments: a doc comment and slashes in strings pass" "$RC" 0
+staged src/a.ts 'const re = /[/*]/, other = /a\/[//]/g;'
+check "comments: slashes in a regex pass" "$RC" 0
+staged src/a.ts 'const half = size / 2 / n; // narrate'
+check "comments: a comment after a division fails" "$RC" 1
+staged src/a.ts 'const r = i++ / 2; const s = n / 2; // narrate'
+check "comments: a comment after i++ and a division fails" "$RC" 1
+staged src/a.ts 'const el = <p>{x}</p>; const br = <br />; // narrate'
+check "comments: a comment after JSX tags fails" "$RC" 1
+staged src/a.ts 'const s = `// no ${f({ a: 1 }) /* narrate */} // no`;'
+check "comments: a comment inside a template expression fails" "$RC" 1
+staged src/a.ts 'const s = `/* no ${f({ a: `// ${b} /*` })} // no`;'
+check "comments: text of nested templates passes" "$RC" 0
+staged src/a.ts "$(printf 'const s = `a\n${b}\nc`;\nlet n = 1; // narrate')"
+check "comments: a comment below a template of several lines fails" "$RC" 1
+git rm -q --cached src/a.ts
 staged src/a.cpp "$(printf 'auto r = R"x(// )" no)x";\nint n = 1'"'"'000;\n}  // namespace demo')"
 check "comments: a raw string, digit separators and a namespace end pass" "$RC" 0
 staged src/a.cpp "$(printf '/* block\n   prose */\nint n = 1;')"
@@ -163,7 +178,34 @@ run check-comments origin/nowhere
 check "comments: an unknown base checks every line" "$RC" 1
 printf '%s\n' '# generated' 'a.py' >.comments-excludes
 run check-comments base
+check "comments: an exclude that is not committed does not count" "$RC" 1
+git add .comments-excludes
+git commit -qm four
+run check-comments base
 check "comments: an excluded path passes" "$RC" 0
+
+fresh
+printf 'let x = 1;\n++ x;\nlet y = 1;\nlet z = 1;\n' >'a b.js'
+git add -A
+git commit -qm one
+printf 'let x = 1;\n++ x;\n++ x;\nlet y = 1;\nlet z = 1; // narrate\n' >'a b.js'
+git add -A
+run check-comments
+check "comments: an added ++ line and a space in the name hide nothing" "$RC" 1
+echo '*.js -diff' >.gitattributes
+run check-comments
+check "comments: a -diff attribute hides nothing" "$RC" 1
+
+context() {
+  fresh
+  mkdir "$REPO/bin" .review
+  printf '#!/bin/sh\necho someone\n' >"$REPO/bin/gh"
+  chmod +x "$REPO/bin/gh"
+  echo 'All good' >.review/summary.md
+  PATH="$REPO/bin:$PATH" GITHUB_REPOSITORY=o/r PR=1 APPROVERS=o bash "$TESTS/../template/.github/review/context.sh" >/dev/null 2>&1
+}
+context
+check "ci: a summary the pull request brought along is gone before the review" "$([ -s .review/context.md ] && [ ! -e .review/summary.md ] && echo gone)" gone
 
 drift() {
   CANONICAL="file://$1" bash "$TESTS/check-drift.sh" >/dev/null 2>&1
