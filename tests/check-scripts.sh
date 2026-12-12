@@ -136,6 +136,10 @@ staged src/a.ts 'const half = size / 2 / n; // narrate'
 check "comments: a comment after a division fails" "$RC" 1
 staged src/a.ts 'const r = i++ / 2; const s = n / 2; // narrate'
 check "comments: a comment after i++ and a division fails" "$RC" 1
+for code in 'count! / 2; // a / b' 'of / 2 /* narrate */ / 2;' '<C x={1} />; // narrate' 'f(1) / 2 /* narrate */ / 2;' 'f(() => { if (a) /}/.test(s); /* narrate */ });'; do
+  staged src/a.ts "const x = $code"
+  check "comments: the comment in '$code' fails" "$RC" 1
+done
 staged src/a.ts 'const el = <p>{x}</p>; const br = <br />; // narrate'
 check "comments: a comment after JSX tags fails" "$RC" 1
 staged src/a.ts 'const s = `// no ${f({ a: 1 }) /* narrate */} // no`;'
